@@ -1,0 +1,687 @@
+<title>Admin analytics dashboard</title>
+<meta name="claude:search" content="A responsive admin and analytics dashboard for a fictional coffee roaster, built with React and Chart.js. It has a sidebar, KPI cards, revenue and traffic charts, a searchable and filterable subscriber table, an account and settings page, and a design system page with tokens and Figma frame notes. Also known as an admin panel or back-office dashboard.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout concept: fixed 248px sidebar + sticky topbar + 12-col-ish card grid; sidebar becomes a drawer under 960px. */
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --surface-2:#F7F8FA; --ink:#131822; --muted:#566074; --line:#E1E5EB;
+  --accent:#0B6E5C; --accent-ink:#FFFFFF; --accent-soft:#DCF0EA;
+  --good:#17703F; --good-soft:#DFF2E6; --warn:#8F5200; --warn-soft:#FBEAC9; --bad:#AE2438; --bad-soft:#F9DDE2;
+  --s1:#0B6E5C; --s2:#2F6FDE; --s3:#D98B1C; --s4:#C8456B; --s5:#7A8699;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r-sm:6px; --r-md:10px; --shadow:0 1px 2px rgba(19,24,34,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1218; --surface:#161B23; --surface-2:#1B212B; --ink:#E7EBF2; --muted:#9AA5B8; --line:#262D39;
+    --accent:#3CC2A0; --accent-ink:#06211B; --accent-soft:#12332C;
+    --good:#5FD39A; --good-soft:#12301F; --warn:#F0B04A; --warn-soft:#3A2A0C; --bad:#FF8FA0; --bad-soft:#3E1620;
+    --s1:#3CC2A0; --s2:#6C9CFF; --s3:#F0B04A; --s4:#F27BA0; --s5:#8795AB;
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1218; --surface:#161B23; --surface-2:#1B212B; --ink:#E7EBF2; --muted:#9AA5B8; --line:#262D39;
+  --accent:#3CC2A0; --accent-ink:#06211B; --accent-soft:#12332C;
+  --good:#5FD39A; --good-soft:#12301F; --warn:#F0B04A; --warn-soft:#3A2A0C; --bad:#FF8FA0; --bad-soft:#3E1620;
+  --s1:#3CC2A0; --s2:#6C9CFF; --s3:#F0B04A; --s4:#F27BA0; --s5:#8795AB;
+  --shadow:none; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:var(--accent-ink);padding:8px 12px;border-radius:var(--r-sm);z-index:60}
+.skip:focus{left:16px}
+
+/* shell */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px;padding:20px 16px;background:var(--surface);border-right:1px solid var(--line);overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-family:var(--font-display);font-weight:700;font-size:18px}
+.brand small{display:block;font-family:var(--font-body);font-weight:400;font-size:12px;color:var(--muted);margin-top:-2px}
+.nav-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 10px 6px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r-sm);color:var(--muted);font-weight:500}
+.nav a:hover{background:var(--surface-2);color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:var(--r-md)}
+.me b{display:block;font-weight:600}
+.me span{color:var(--muted);font-size:12px}
+.scrim{display:none}
+
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;gap:12px;height:60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.topbar .grow{flex:1}
+.menu-btn{display:none}
+.icon-btn{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:var(--r-sm);border:1px solid transparent;background:transparent;color:var(--muted)}
+.icon-btn:hover{background:var(--surface-2);color:var(--ink)}
+.dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--s4);border:2px solid var(--surface)}
+.search{position:relative;max-width:360px;width:100%}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search input{padding-left:34px}
+
+.page{padding-top:24px;padding-bottom:48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));width:100%;max-width:1280px;display:flex;flex-direction:column;gap:20px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.page-head h1{font-size:26px;line-height:1.2}
+.page-head p{color:var(--muted);margin-top:4px}
+.foot-note{color:var(--muted);font-size:12px}
+
+/* surfaces */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:18px;box-shadow:var(--shadow);min-width:0}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card-head h2{font-size:16px}
+.card-head p{color:var(--muted);font-size:12px;margin-top:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
+.row-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.row-2b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px}
+.row-eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+
+.stat{display:flex;flex-direction:column;gap:6px}
+.stat-label{color:var(--muted);font-size:13px;font-weight:500}
+.stat-value{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.stat-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.stat-foot small{color:var(--muted);font-size:12px}
+.spark{width:96px;height:32px;flex:none}
+
+.chart-box{position:relative;height:280px}
+.chart-box.short{height:240px}
+.donut-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+.donut-wrap .chart-box{height:190px;width:190px}
+.legend{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:8px}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.legend span:last-child{margin-left:auto;font-weight:600}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn:hover{background:var(--surface-2)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.06)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn-sm{height:30px;padding:0 10px;font-size:13px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-weight:500;font-size:13px}
+.input,.select{height:36px;width:100%;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);min-width:0}
+.input::placeholder{color:var(--muted)}
+.hint{color:var(--muted);font-size:12px}
+.seg{display:inline-flex;padding:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm)}
+.seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:4px;color:var(--muted);font-weight:500;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.toggle{position:relative;flex:none;width:40px;height:24px;border-radius:12px;border:0;background:var(--line);padding:0;transition:background .15s}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.toggle[aria-checked="true"]{background:var(--accent)}
+.toggle[aria-checked="true"]::after{transform:translateX(16px)}
+
+.badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge-good{background:var(--good-soft);color:var(--good)}
+.badge-warn{background:var(--warn-soft);color:var(--warn)}
+.badge-bad{background:var(--bad-soft);color:var(--bad)}
+.badge-info{background:var(--accent-soft);color:var(--accent)}
+.badge-neutral{background:var(--surface-2);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.delta{display:inline-flex;align-items:center;gap:2px;font-weight:600;font-size:12px;padding:2px 6px;border-radius:var(--r-sm)}
+.delta.good{background:var(--good-soft);color:var(--good)}
+.delta.bad{background:var(--bad-soft);color:var(--bad)}
+.avatar{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:600;color:#fff;background:var(--s1)}
+.avatar.lg{width:64px;height:64px;font-size:22px}
+
+/* table */
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.toolbar .field{flex:0 1 180px}
+.toolbar .grow{flex:1 1 240px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-sm)}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:10px 14px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:0}
+thead th{background:var(--surface-2);font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+tbody tr:hover{background:var(--surface-2)}
+.right{text-align:right}
+.th-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:0;text-transform:inherit;letter-spacing:inherit;font-weight:inherit;color:inherit}
+.th-btn:hover{color:var(--ink)}
+.person{display:flex;align-items:center;gap:10px}
+.person b{display:block;font-weight:600}
+.person span{color:var(--muted);font-size:12px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--font-display);font-size:16px;margin-bottom:4px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;color:var(--muted)}
+.pager-btns{display:flex;gap:6px}
+.pager-btns .btn[aria-current="page"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* settings */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
+.profile-top{display:flex;align-items:center;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.pref{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pref:last-child{border-bottom:0}
+.pref b{display:block;font-weight:500}
+.pref span{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r-sm);font-weight:500;max-width:calc(100% - 32px)}
+
+/* design system */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:12px}
+.swatch{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
+.swatch i{display:block;height:48px}
+.swatch div{padding:8px 10px;font-size:12px}
+.swatch b{display:block;font-weight:600;font-size:13px}
+.swatch code,.spec code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted)}
+.type-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.type-row:last-child{border-bottom:0}
+.type-row code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted)}
+.space-row{display:flex;align-items:center;gap:12px;padding:6px 0}
+.space-row code{width:88px;flex:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted)}
+.space-row i{display:block;height:12px;background:var(--accent);border-radius:2px}
+.demo-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.demo-row:last-child{border-bottom:0}
+.demo-row > small{width:96px;color:var(--muted);flex:none}
+.spec{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.spec li{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.spec li:last-child{border-bottom:0;padding-bottom:0}
+.spec b{font-weight:600}
+
+@media (max-width:960px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;z-index:40;top:0;left:0;bottom:0;height:auto;width:min(280px,86vw);padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+  .sidebar.open{transform:none;visibility:visible;transition:transform .2s}
+  .scrim{display:block;position:fixed;inset:0;z-index:35;background:rgba(10,14,20,.5);border:0;opacity:0;pointer-events:none;transition:opacity .2s}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .menu-btn{display:inline-grid}
+  .row-2,.row-2b,.row-eq{grid-template-columns:minmax(0,1fr)}
+  .donut-wrap{flex-direction:row;flex-wrap:wrap;justify-content:center}
+  .donut-wrap .legend{flex:1 1 200px;width:auto}
+}
+@media (max-width:520px){
+  .page-head h1{font-size:22px}
+  .stat-value{font-size:26px}
+  .chart-box{height:240px}
+  .hide-sm{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<a class="skip" href="#main">Skip to content</a>
+<div id="root"><p style="padding:24px">Loading dashboard…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+const {useState,useEffect,useRef,useMemo}=React;
+const html=htm.bind(React.createElement);
+
+/* ---------- helpers ---------- */
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const num=n=>Math.round(n).toLocaleString('en-US');
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const alpha=(hex,a)=>{const h=hex.replace('#','');if(h.length!==6)return hex;const n=parseInt(h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';};
+const initials=n=>n.split(' ').map(p=>p[0]).slice(0,2).join('');
+const TONES=['--s1','--s2','--s3','--s4','--s5'];
+const toneFor=s=>'var('+TONES[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%TONES.length]+')';
+function rng(seed){let s=seed;return()=>((s=(s*9301+49297)%233280)/233280);}
+function makeSeries(n,base,amp,seed,drift){const r=rng(seed);return Array.from({length:n},(_,i)=>Math.max(0,Math.round(base+Math.sin(i*6.28/Math.max(7,n/2))*amp+(r()-.5)*amp*.9+i*drift)));}
+
+function applyTheme(mode){
+  const r=document.documentElement;
+  if(mode==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',mode);
+  try{localStorage.setItem('ember-theme',mode)}catch(e){}
+}
+function currentMode(){const t=document.documentElement.getAttribute('data-theme');return t==='dark'||t==='light'?t:'system';}
+function isDark(){const m=currentMode();return m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);}
+try{const saved=localStorage.getItem('ember-theme');if(saved)applyTheme(saved);}catch(e){}
+
+function useThemeTick(){
+  const [t,setT]=useState(0);
+  useEffect(()=>{
+    const bump=()=>setT(x=>x+1);
+    const mq=matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change',bump);
+    const mo=new MutationObserver(bump);
+    mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    return()=>{mq.removeEventListener('change',bump);mo.disconnect();};
+  },[]);
+  return t;
+}
+
+/* ---------- data ---------- */
+const END=new Date(2026,11,20);
+const dayLabels=n=>Array.from({length:n},(_,i)=>{const d=new Date(END);d.setDate(d.getDate()-(n-1-i));return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});});
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const RANGES={
+  '7d':{labels:dayLabels(7),rev:makeSeries(7,1650,260,3,18),prev:makeSeries(7,1500,240,8,14),prevName:'Previous 7 days'},
+  '30d':{labels:dayLabels(30),rev:makeSeries(30,1550,300,5,7),prev:makeSeries(30,1420,280,9,5),prevName:'Previous 30 days'},
+  '12m':{labels:MONTHS,rev:makeSeries(12,37000,6000,11,900),prev:makeSeries(12,32000,5000,17,800),prevName:'Previous 12 months'}
+};
+const RANGE_OPTS=[['7d','7 days'],['30d','30 days'],['12m','12 months']];
+const WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const WEEKDAY_ORDERS=[168,182,174,191,236,214,119];
+const SPLIT=[['Subscriptions',58,'--s1'],['One-off bags',27,'--s2'],['Wholesale',15,'--s3']];
+const SESSIONS=makeSeries(30,800,150,21,4);
+const SESSIONS_PREV=makeSeries(30,730,140,23,3);
+const FUNNEL=[['Visits',24180],['Product views',11420],['Added to cart',3960],['Checkout started',2150],['Paid',1284]];
+const SOURCES=[['Organic search',9820],['Direct',5640],['Email',3980],['Instagram',2910],['Referral',1830]];
+const PRODUCTS=[['Ethiopia Guji 250g',412,17],['Colombia Huila 250g',366,15],['Sampler 3 x 100g',233,24],['Decaf Swiss Water 250g',188,16],['House blend 1kg',141,48]];
+const ORDERS=[
+  ['EM-20418','Hannah Lindqvist','Ethiopia Guji 250g x2',34,'Paid'],
+  ['EM-20417','Samuel Adeyemi','House blend 1kg',48,'Shipped'],
+  ['EM-20416','Aiko Tanaka','Sampler 3 x 100g',24,'Pending'],
+  ['EM-20415','Clara Dubois','Colombia Huila 250g',15,'Refunded'],
+  ['EM-20414','Rohan Mehta','Decaf Swiss Water 250g',16,'Paid'],
+  ['EM-20413','Ingrid Solberg','House blend 1kg x2',96,'Shipped']
+];
+const PLAN_PRICE={'Weekly 250g':68,'Fortnightly 500g':46,'Monthly sampler':24};
+const SUBS=[
+ ['Hannah Lindqvist','Sweden','Weekly 250g','Active','Dec 19','Mar 2025'],
+ ['Tomás Herrera','Spain','Fortnightly 500g','Active','Dec 18','Jun 2025'],
+ ['Aiko Tanaka','Japan','Monthly sampler','Paused','Nov 30','Jan 2026'],
+ ['Samuel Adeyemi','Nigeria','Weekly 250g','Active','Dec 20','Aug 2024'],
+ ['Clara Dubois','France','Fortnightly 500g','Past due','Dec 12','Feb 2025'],
+ ['Mateo Rossi','Italy','Monthly sampler','Active','Dec 17','Sep 2026'],
+ ['Priya Raman','India','Weekly 250g','Active','Dec 20','Nov 2025'],
+ ['Oliver Grant','Australia','Fortnightly 500g','Cancelled','Oct 22','Apr 2024'],
+ ['Fatima Al-Sayed','UAE','Weekly 250g','Active','Dec 19','Jul 2025'],
+ ['Lukas Weber','Germany','Monthly sampler','Active','Dec 15','Oct 2026'],
+ ['Chloe Martin','Canada','Fortnightly 500g','Paused','Dec 2','May 2025'],
+ ['Diego Fernandes','Brazil','Weekly 250g','Past due','Dec 10','Jan 2025'],
+ ['Sara Kim','South Korea','Monthly sampler','Active','Dec 18','Dec 2025'],
+ ['Ethan Brooks','United States','Weekly 250g','Active','Dec 20','Feb 2024'],
+ ['Ingrid Solberg','Norway','Fortnightly 500g','Active','Dec 16','Aug 2025'],
+ ['Kwame Mensah','Ghana','Monthly sampler','Cancelled','Sep 30','Mar 2026'],
+ ['Elena Petrova','Bulgaria','Weekly 250g','Active','Dec 19','Jun 2024'],
+ ['Jack Thompson','United Kingdom','Fortnightly 500g','Active','Dec 14','Nov 2024'],
+ ['Nadia Haddad','Lebanon','Monthly sampler','Paused','Nov 27','Apr 2026'],
+ ['Rohan Mehta','India','Fortnightly 500g','Active','Dec 20','Sep 2025'],
+ ['Julia Novak','Czechia','Weekly 250g','Active','Dec 18','Jan 2026'],
+ ['Marcus Webb','United States','Monthly sampler','Past due','Dec 9','Jul 2026'],
+ ['Yuki Nakamura','Japan','Weekly 250g','Active','Dec 17','Oct 2025'],
+ ['Amara Okoye','Nigeria','Fortnightly 500g','Cancelled','Nov 11','Dec 2024']
+].map((r,i)=>({
+  id:i+1,name:r[0],country:r[1],plan:r[2],status:r[3],last:r[4],since:r[5],
+  email:r[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(' ','.')+'@mail.example',
+  mrr:r[3]==='Cancelled'?0:PLAN_PRICE[r[2]],
+  lastTs:Date.parse(r[4]+', 2026')
+}));
+const STATUS_TONE={Active:'good',Paused:'warn','Past due':'bad',Cancelled:'neutral',Paid:'good',Shipped:'info',Pending:'warn',Refunded:'bad'};
+
+/* ---------- icons ---------- */
+const ICONS={
+  overview:['M3 3h7v7H3z','M14 3h7v7h-7z','M14 14h7v7h-7z','M3 14h7v7H3z'],
+  analytics:['M3 3v18h18','M7 15l4-4 3 3 5-6'],
+  subscribers:['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M22 21v-2a4 4 0 0 0-3-3.9','M16 3.1a4 4 0 0 1 0 7.8'],
+  account:['M4 21v-7','M4 10V3','M12 21v-9','M12 8V3','M20 21v-5','M20 12V3','M1 14h6','M9 8h6','M17 16h6'],
+  'design-system':['M12 2l10 5-10 5L2 7z','M2 17l10 5 10-5','M2 12l10 5 10-5'],
+  search:['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z','M21 21l-4.3-4.3'],
+  menu:['M3 6h18','M3 12h18','M3 18h18'],
+  bell:['M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9','M13.7 21a2 2 0 0 1-3.4 0'],
+  sun:['M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z','M12 1v2','M12 21v2','M4.2 4.2l1.4 1.4','M18.4 18.4l1.4 1.4','M1 12h2','M21 12h2','M4.2 19.8l1.4-1.4','M18.4 5.6l1.4-1.4'],
+  moon:['M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
+  up:['M7 17L17 7','M7 7h10v10'],
+  down:['M7 7l10 10','M17 7v10H7'],
+  left:['M15 18l-6-6 6-6'],
+  right:['M9 18l6-6-6-6'],
+  sort:['M7 15l5 5 5-5','M7 9l5-5 5 5']
+};
+function Icon({name,size=18}){
+  return html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(ICONS[name]||[]).map((d,i)=>html`<path key=${i} d=${d}/>`)}</svg>`;
+}
+
+/* ---------- reusable components ---------- */
+function Badge({children,tone='neutral'}){return html`<span class=${'badge badge-'+tone}>${children}</span>`;}
+function Avatar({name,size}){return html`<span class=${'avatar'+(size==='lg'?' lg':'')} style=${{background:toneFor(name)}} aria-hidden="true">${initials(name)}</span>`;}
+function Card({title,sub,actions,children}){
+  return html`<section class="card">
+    ${(title||actions)&&html`<div class="card-head"><div><h2>${title}</h2>${sub&&html`<p>${sub}</p>`}</div>${actions}</div>`}
+    ${children}
+  </section>`;
+}
+function Segmented({label,value,onChange,options}){
+  return html`<div class="seg" role="group" aria-label=${label}>${options.map(([v,l])=>html`<button key=${v} type="button" aria-pressed=${value===v} onClick=${()=>onChange(v)}>${l}</button>`)}</div>`;
+}
+function Toggle({id,checked,onChange,label}){
+  return html`<button id=${id} type="button" role="switch" class="toggle" aria-checked=${checked} aria-label=${label} onClick=${()=>onChange(!checked)}></button>`;
+}
+function Sparkline({data,color}){
+  const mn=Math.min(...data),mx=Math.max(...data),w=96,h=32,p=3;
+  const pts=data.map((v,i)=>[p+i*(w-2*p)/(data.length-1),h-p-(v-mn)/(mx-mn||1)*(h-2*p)]);
+  const last=pts[pts.length-1];
+  return html`<svg class="spark" viewBox=${'0 0 '+w+' '+h} style=${{color:'var('+color+')'}} aria-hidden="true">
+    <polyline points=${pts.map(p=>p.join(',')).join(' ')} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx=${last[0]} cy=${last[1]} r="2.6" fill="currentColor"/>
+  </svg>`;
+}
+function StatCard({label,value,delta,unit='%',goodWhenUp=true,data,color,note}){
+  const up=delta>0, good=up===goodWhenUp;
+  return html`<section class="card stat">
+    <div class="stat-label">${label}</div>
+    <div class="stat-value num">${value}</div>
+    <div class="stat-foot">
+      <span><span class=${'delta '+(good?'good':'bad')}><${Icon} name=${up?'up':'down'} size=${12}/>${(up?'+':'')+delta+unit}</span> <small>${note}</small></span>
+      <${Sparkline} data=${data} color=${color}/>
+    </div>
+  </section>`;
+}
+function Table({cols,rows,sort,onSort,empty,label}){
+  return html`<div class="table-wrap"><table aria-label=${label}>
+    <thead><tr>${cols.map(c=>html`<th key=${c.key} scope="col" class=${c.align==='right'?'right':''} aria-sort=${sort&&sort.key===c.key?(sort.dir==='asc'?'ascending':'descending'):undefined}>
+      ${c.sortable&&onSort?html`<button class="th-btn" type="button" onClick=${()=>onSort(c.key)}>${c.label}<${Icon} name="sort" size=${12}/></button>`:c.label}
+    </th>`)}</tr></thead>
+    <tbody>${rows.map(r=>html`<tr key=${r.id}>${cols.map(c=>html`<td key=${c.key} class=${(c.align==='right'?'right ':'')+(c.num?'num':'')}>${c.render?c.render(r):r[c.key]}</td>`)}</tr>`)}</tbody>
+  </table>${rows.length===0&&empty}</div>`;
+}
+
+/* ---------- charts ---------- */
+Chart.defaults.font.family="Inter, system-ui, sans-serif";
+Chart.defaults.font.size=12;
+function baseOpts(){
+  const line=cv('--line'),tick=cv('--muted');
+  return {
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{backgroundColor:cv('--surface'),titleColor:cv('--ink'),bodyColor:cv('--ink'),borderColor:line,borderWidth:1,padding:10,boxPadding:4,cornerRadius:6}},
+    scales:{
+      x:{grid:{display:false},border:{color:line},ticks:{color:tick,maxRotation:0,autoSkipPadding:14}},
+      y:{beginAtZero:true,grid:{color:line},border:{display:false},ticks:{color:tick,maxTicksLimit:6}}
+    }
+  };
+}
+function ChartCanvas({build,deps,label,className}){
+  const ref=useRef(null);
+  const theme=useThemeTick();
+  useEffect(()=>{const c=new Chart(ref.current,build());return()=>c.destroy();},[theme,...deps]);
+  return html`<div class=${'chart-box '+(className||'')}><canvas ref=${ref} role="img" aria-label=${label}></canvas></div>`;
+}
+const kfmt=v=>v>=1000?(v/1000)+'k':v;
+function lineConfig(labels,sets,yFmt){
+  const o=baseOpts();
+  o.interaction={mode:'index',intersect:false};
+  o.plugins.legend={display:true,position:'top',align:'end',labels:{color:cv('--muted'),usePointStyle:true,pointStyle:'line',boxWidth:18}};
+  if(yFmt)o.scales.y.ticks.callback=yFmt;
+  return {type:'line',data:{labels,datasets:sets.map((s,i)=>({
+    label:s.label,data:s.data,borderColor:cv(s.color),borderWidth:i===0?2.4:1.6,borderDash:i===0?[]:[5,4],
+    backgroundColor:i===0?alpha(cv(s.color),.12):'transparent',fill:i===0,tension:.3,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:cv(s.color)
+  }))},options:o};
+}
+
+/* ---------- views ---------- */
+function Overview(){
+  const [range,setRange]=useState('30d');
+  const r=RANGES[range];
+  const total=sum(r.rev),prevTotal=sum(r.prev);
+  const change=((total/prevTotal-1)*100).toFixed(1);
+  const orderCols=[
+    {key:'id',label:'Order',render:o=>html`<b>${o.id}</b>`},
+    {key:'who',label:'Subscriber'},
+    {key:'items',label:'Items'},
+    {key:'total',label:'Total',align:'right',num:true,render:o=>money(o.total)},
+    {key:'status',label:'Status',render:o=>html`<${Badge} tone=${STATUS_TONE[o.status]}>${o.status}<//>`}
+  ];
+  const orderRows=ORDERS.map(o=>({id:o[0],who:o[1],items:o[2],total:o[3],status:o[4]}));
+  return html`<div class="page">
+    <div class="page-head"><div><h1>Overview</h1><p>Last 30 days, Nov 21 to Dec 20, 2026</p></div></div>
+    <div class="cards">
+      <${StatCard} label="Revenue" value=${money(48920)} delta=${12.4} data=${makeSeries(14,1500,260,31,20)} color="--s1" note="vs previous 30 days"/>
+      <${StatCard} label="Orders" value=${num(1284)} delta=${8.1} data=${makeSeries(14,40,8,33,.6)} color="--s2" note="vs previous 30 days"/>
+      <${StatCard} label="Active subscribers" value=${num(9347)} delta=${3.2} data=${makeSeries(14,9000,120,35,25)} color="--s3" note="vs previous 30 days"/>
+      <${StatCard} label="Refund rate" value="1.8%" delta=${-0.4} unit=" pt" goodWhenUp=${false} data=${makeSeries(14,20,4,37,-.15)} color="--s4" note="vs previous 30 days"/>
+    </div>
+    <div class="row-2">
+      <${Card} title="Revenue" sub=${money(total)+' in this period, '+(change>0?'up ':'down ')+Math.abs(change)+'% on the '+r.prevName.toLowerCase()}
+        actions=${html`<${Segmented} label="Revenue range" value=${range} onChange=${setRange} options=${RANGE_OPTS}/>`}>
+        <${ChartCanvas} label=${'Line chart of revenue, '+range} deps=${[range]}
+          build=${()=>lineConfig(r.labels,[{label:'Revenue',data:r.rev,color:'--s1'},{label:r.prevName,data:r.prev,color:'--s5'}],v=>'$'+kfmt(v))}/>
+      <//>
+      <${Card} title="Revenue by product line" sub="Share of the last 30 days">
+        <div class="donut-wrap">
+          <${ChartCanvas} label="Doughnut chart of revenue by product line" deps=${[]}
+            build=${()=>{const o=baseOpts();delete o.scales;o.cutout='68%';return {type:'doughnut',data:{labels:SPLIT.map(s=>s[0]),datasets:[{data:SPLIT.map(s=>s[1]),backgroundColor:SPLIT.map(s=>cv(s[2])),borderColor:cv('--surface'),borderWidth:3}]},options:o};}}/>
+          <ul class="legend">${SPLIT.map(s=>html`<li key=${s[0]}><i style=${{background:'var('+s[2]+')'}}></i><span>${s[0]}</span><span class="num">${s[1]}%</span></li>`)}</ul>
+        </div>
+      <//>
+    </div>
+    <div class="row-2b">
+      <${Card} title="Orders by weekday" sub="Fridays are the busiest day">
+        <${ChartCanvas} className="short" label="Bar chart of orders by weekday" deps=${[]}
+          build=${()=>{const o=baseOpts();const mx=Math.max(...WEEKDAY_ORDERS);return {type:'bar',data:{labels:WEEKDAYS,datasets:[{data:WEEKDAY_ORDERS,borderRadius:4,maxBarThickness:36,backgroundColor:WEEKDAY_ORDERS.map(v=>v===mx?cv('--s1'):alpha(cv('--s2'),.55))}]},options:o};}}/>
+      <//>
+      <${Card} title="Recent orders" sub="Newest first" actions=${html`<a class="btn btn-sm" href="#subscribers">View subscribers</a>`}>
+        <${Table} label="Recent orders" cols=${orderCols} rows=${orderRows}/>
+      <//>
+    </div>
+    <p class="foot-note">Sample data for demonstration.</p>
+  </div>`;
+}
+
+function Analytics(){
+  const prodRows=PRODUCTS.map((p,i)=>({id:i,name:p[0],units:p[1],price:p[2],rev:p[1]*p[2]}));
+  const prodCols=[
+    {key:'name',label:'Product',render:p=>html`<b>${p.name}</b>`},
+    {key:'units',label:'Units',align:'right',num:true,render:p=>num(p.units)},
+    {key:'price',label:'Price',align:'right',num:true,render:p=>money(p.price)},
+    {key:'rev',label:'Revenue',align:'right',num:true,render:p=>money(p.rev)}
+  ];
+  const conv=(FUNNEL[4][1]/FUNNEL[0][1]*100).toFixed(1);
+  return html`<div class="page">
+    <div class="page-head"><div><h1>Analytics</h1><p>Traffic and conversion, last 30 days</p></div></div>
+    <${Card} title="Sessions" sub=${num(sum(SESSIONS))+' sessions, compared with the previous 30 days'}>
+      <${ChartCanvas} label="Line chart of daily sessions" deps=${[]}
+        build=${()=>lineConfig(dayLabels(30),[{label:'Sessions',data:SESSIONS,color:'--s2'},{label:'Previous 30 days',data:SESSIONS_PREV,color:'--s5'}])}/>
+    <//>
+    <div class="row-eq">
+      <${Card} title="Traffic sources" sub="Sessions by channel">
+        <${ChartCanvas} className="short" label="Horizontal bar chart of sessions by traffic source" deps=${[]}
+          build=${()=>{const o=baseOpts();o.indexAxis='y';o.scales.x.grid={color:cv('--line')};o.scales.y.grid={display:false};o.scales.y.beginAtZero=false;o.scales.x.ticks.callback=kfmt;return {type:'bar',data:{labels:SOURCES.map(s=>s[0]),datasets:[{data:SOURCES.map(s=>s[1]),backgroundColor:cv('--s2'),borderRadius:4,maxBarThickness:22}]},options:o};}}/>
+      <//>
+      <${Card} title="Checkout funnel" sub=${conv+'% of visits end in a paid order'}>
+        <${ChartCanvas} className="short" label="Horizontal bar chart of the checkout funnel" deps=${[]}
+          build=${()=>{const o=baseOpts();o.indexAxis='y';o.scales.x.grid={color:cv('--line')};o.scales.y.grid={display:false};o.scales.y.beginAtZero=false;o.scales.x.ticks.callback=kfmt;return {type:'bar',data:{labels:FUNNEL.map(s=>s[0]),datasets:[{data:FUNNEL.map(s=>s[1]),backgroundColor:FUNNEL.map((s,i)=>i===FUNNEL.length-1?cv('--s1'):alpha(cv('--s1'),.45)),borderRadius:4,maxBarThickness:22}]},options:o};}}/>
+      <//>
+    </div>
+    <${Card} title="Top products" sub="By revenue, last 30 days">
+      <${Table} label="Top products" cols=${prodCols} rows=${prodRows.sort((a,b)=>b.rev-a.rev)}/>
+    <//>
+    <p class="foot-note">Sample data for demonstration.</p>
+  </div>`;
+}
+
+const PAGE_SIZE=8;
+function Subscribers({q,setQ}){
+  const [status,setStatus]=useState('all');
+  const [plan,setPlan]=useState('all');
+  const [sort,setSort]=useState({key:'name',dir:'asc'});
+  const [page,setPage]=useState(1);
+  const rows=useMemo(()=>{
+    const t=q.trim().toLowerCase();
+    let r=SUBS.filter(s=>(status==='all'||s.status===status)&&(plan==='all'||s.plan===plan)&&(!t||s.name.toLowerCase().includes(t)||s.email.includes(t)||s.country.toLowerCase().includes(t)));
+    const k=sort.key==='last'?'lastTs':sort.key;
+    r=[...r].sort((a,b)=>{const x=a[k],y=b[k];const c=typeof x==='number'?x-y:String(x).localeCompare(String(y));return sort.dir==='asc'?c:-c;});
+    return r;
+  },[q,status,plan,sort]);
+  const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
+  const cur=Math.min(page,pages);
+  const view=rows.slice((cur-1)*PAGE_SIZE,cur*PAGE_SIZE);
+  const onSort=k=>{setSort(s=>s.key===k?{key:k,dir:s.dir==='asc'?'desc':'asc'}:{key:k,dir:'asc'});setPage(1);};
+  const reset=()=>{setQ('');setStatus('all');setPlan('all');setPage(1);};
+  const cols=[
+    {key:'name',label:'Subscriber',sortable:true,render:s=>html`<div class="person"><${Avatar} name=${s.name}/><div><b>${s.name}</b><span>${s.email}</span></div></div>`},
+    {key:'plan',label:'Plan',sortable:true},
+    {key:'status',label:'Status',sortable:true,render:s=>html`<${Badge} tone=${STATUS_TONE[s.status]}>${s.status}<//>`},
+    {key:'country',label:'Country',sortable:true},
+    {key:'mrr',label:'MRR',sortable:true,align:'right',num:true,render:s=>money(s.mrr)},
+    {key:'last',label:'Last order',sortable:true,render:s=>s.last}
+  ];
+  const empty=html`<div class="empty"><b>No subscribers match</b><p>Try a different search or clear the filters.</p><p style=${{marginTop:'12px'}}><button class="btn btn-sm" type="button" onClick=${reset}>Clear filters</button></p></div>`;
+  return html`<div class="page">
+    <div class="page-head"><div><h1>Subscribers</h1><p>9,347 active across all plans. This table lists a 24-person sample.</p></div></div>
+    <${Card}>
+      <div class="toolbar">
+        <div class="field grow"><label for="sub-q">Search</label>
+          <div class="search"><${Icon} name="search" size=${16}/><input id="sub-q" class="input" type="search" placeholder="Name, email or country" value=${q} onInput=${e=>{setQ(e.target.value);setPage(1);}}/></div></div>
+        <div class="field"><label for="sub-status">Status</label>
+          <select id="sub-status" class="select" value=${status} onChange=${e=>{setStatus(e.target.value);setPage(1);}}>
+            <option value="all">All statuses</option><option>Active</option><option>Paused</option><option>Past due</option><option>Cancelled</option></select></div>
+        <div class="field"><label for="sub-plan">Plan</label>
+          <select id="sub-plan" class="select" value=${plan} onChange=${e=>{setPlan(e.target.value);setPage(1);}}>
+            <option value="all">All plans</option>${Object.keys(PLAN_PRICE).map(p=>html`<option key=${p}>${p}</option>`)}</select></div>
+      </div>
+      <${Table} label="Subscribers" cols=${cols} rows=${view} sort=${sort} onSort=${onSort} empty=${rows.length===0&&empty}/>
+      <div class="pager">
+        <span class="num" aria-live="polite">${rows.length?'Showing '+((cur-1)*PAGE_SIZE+1)+' to '+Math.min(cur*PAGE_SIZE,rows.length)+' of '+rows.length:'0 results'}</span>
+        <div class="pager-btns">
+          <button class="btn btn-sm" type="button" disabled=${cur<=1} onClick=${()=>setPage(cur-1)} aria-label="Previous page"><${Icon} name="left" size=${14}/></button>
+          ${Array.from({length:pages},(_,i)=>html`<button key=${i} class="btn btn-sm" type="button" aria-current=${cur===i+1?'page':undefined} onClick=${()=>setPage(i+1)}>${i+1}</button>`)}
+          <button class="btn btn-sm" type="button" disabled=${cur>=pages} onClick=${()=>setPage(cur+1)} aria-label="Next page"><${Icon} name="right" size=${14}/></button>
+        </div>
+      </div>
+    <//>
+  </div>`;
+}
+
+const INITIAL={name:'Maya Okafor',email:'maya.okafor@emberroasters.example',role:'Operations lead',tz:'UTC',orders:true,refunds:true,weekly:false,stock:true};
+function Account({toast}){
+  const [saved,setSaved]=useState(INITIAL);
+  const [f,setF]=useState(INITIAL);
+  const [mode,setMode]=useState(currentMode());
+  const dirty=JSON.stringify(f)!==JSON.stringify(saved);
+  const set=(k,v)=>setF(x=>({...x,[k]:v}));
+  const prefs=[['orders','New order alerts','A message for every paid order over $100'],['refunds','Refund requests','When a subscriber asks for a refund'],['weekly','Weekly summary','Monday, 8:00 in your time zone'],['stock','Low stock warnings','When a bag drops below 20 units']];
+  return html`<div class="page">
+    <div class="page-head"><div><h1>Account and settings</h1><p>Your profile, notifications and appearance</p></div></div>
+    <form onSubmit=${e=>{e.preventDefault();setSaved(f);toast('Settings saved');}}>
+      <div class="row-eq" style=${{alignItems:'start'}}>
+        <${Card} title="Profile">
+          <div class="profile-top"><${Avatar} name=${f.name||'M O'} size="lg"/><div><b>${f.name||'Unnamed'}</b><p class="hint">${f.role}</p></div></div>
+          <div class="form-grid">
+            <div class="field"><label for="acc-name">Full name</label><input id="acc-name" class="input" value=${f.name} onInput=${e=>set('name',e.target.value)}/></div>
+            <div class="field"><label for="acc-email">Email</label><input id="acc-email" class="input" type="email" value=${f.email} onInput=${e=>set('email',e.target.value)}/></div>
+            <div class="field"><label for="acc-role">Role</label>
+              <select id="acc-role" class="select" value=${f.role} onChange=${e=>set('role',e.target.value)}><option>Operations lead</option><option>Finance</option><option>Support</option><option>Admin</option></select></div>
+            <div class="field"><label for="acc-tz">Time zone</label>
+              <select id="acc-tz" class="select" value=${f.tz} onChange=${e=>set('tz',e.target.value)}><option>UTC</option><option>Europe/London</option><option>America/New_York</option><option>Asia/Tokyo</option><option>Australia/Sydney</option></select></div>
+          </div>
+        <//>
+        <div style=${{display:'flex',flexDirection:'column',gap:'16px',minWidth:0}}>
+          <${Card} title="Notifications">
+            ${prefs.map(p=>html`<div class="pref" key=${p[0]}><div><b>${p[1]}</b><span>${p[2]}</span></div><${Toggle} id=${'pref-'+p[0]} label=${p[1]} checked=${f[p[0]]} onChange=${v=>set(p[0],v)}/></div>`)}
+          <//>
+          <${Card} title="Appearance" sub="Applies immediately on this device">
+            <${Segmented} label="Theme" value=${mode} onChange=${m=>{applyTheme(m);setMode(m);}} options=${[['system','System'],['light','Light'],['dark','Dark']]}/>
+          <//>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" disabled=${!dirty} onClick=${()=>setF(saved)}>Discard</button>
+        <button class="btn btn-primary" type="submit" disabled=${!dirty}>Save changes</button>
+      </div>
+    </form>
+  </div>`;
+}
+
+function DesignSystem(){
+  useThemeTick();
+  const colors=[['Background','--bg'],['Surface','--surface'],['Ink','--ink'],['Muted','--muted'],['Line','--line'],['Accent','--accent'],['Accent soft','--accent-soft'],['Good','--good'],['Warning','--warn'],['Critical','--bad']];
+  const series=[['Series 1','--s1'],['Series 2','--s2'],['Series 3','--s3'],['Series 4','--s4'],['Series 5','--s5']];
+  const type=[['Page title','var(--font-display)',26,700,'Space Grotesk 700, 26/32'],['Card title','var(--font-display)',16,600,'Space Grotesk 600, 16/24'],['Stat value','var(--font-display)',30,700,'Space Grotesk 700, 30/33'],['Body','var(--font-body)',14,400,'Inter 400, 14/21'],['Label','var(--font-body)',13,500,'Inter 500, 13/20'],['Caption','var(--font-body)',12,400,'Inter 400, 12/18']];
+  const space=[4,8,12,16,24,32,48];
+  const swatch=([n,v])=>html`<div class="swatch" key=${v}><i style=${{background:'var('+v+')'}}></i><div><b>${n}</b><code>${v} ${cv(v)}</code></div></div>`;
+  return html`<div class="page">
+    <div class="page-head"><div><h1>Design system</h1><p>Tokens and components shared by the Figma file and this React build</p></div></div>
+    <${Card} title="Color tokens" sub="Defined for light and dark. Switch theme to compare."><div class="swatches">${colors.map(swatch)}</div><//>
+    <${Card} title="Chart series" sub="Fixed order, used for one series each. Always paired with a label or legend."><div class="swatches">${series.map(swatch)}</div><//>
+    <div class="row-eq" style=${{alignItems:'start'}}>
+      <${Card} title="Type scale">
+        ${type.map(t=>html`<div class="type-row" key=${t[0]}><span style=${{fontFamily:t[1],fontSize:t[2]+'px',fontWeight:t[3],lineHeight:1.2}}>${t[0]}</span><code>${t[4]}</code></div>`)}
+      <//>
+      <${Card} title="Spacing scale" sub="4 px base unit. Cards use 18, grids use 16.">
+        ${space.map(s=>html`<div class="space-row" key=${s}><code>space-${s}</code><i style=${{width:s*3+'px'}}></i><span class="hint">${s}px</span></div>`)}
+      <//>
+    </div>
+    <${Card} title="Components">
+      <div class="demo-row"><small>Buttons</small><button class="btn btn-primary" type="button">Primary</button><button class="btn" type="button">Secondary</button><button class="btn" type="button" disabled>Disabled</button></div>
+      <div class="demo-row"><small>Badges</small><${Badge} tone="good">Active<//><${Badge} tone="warn">Paused<//><${Badge} tone="bad">Past due<//><${Badge} tone="info">Shipped<//><${Badge} tone="neutral">Cancelled<//></div>
+      <div class="demo-row"><small>Deltas</small><span class="delta good"><${Icon} name="up" size=${12}/>+12.4%</span><span class="delta bad"><${Icon} name="down" size=${12}/>-2.1%</span></div>
+      <div class="demo-row"><small>Input</small><div class="field" style=${{flex:'1 1 220px'}}><label for="ds-in">Label</label><input id="ds-in" class="input" placeholder="Placeholder"/></div></div>
+      <div class="demo-row"><small>Segmented</small><${Segmented} label="Demo" value="30d" onChange=${()=>{}} options=${RANGE_OPTS}/></div>
+    <//>
+    <div class="row-eq" style=${{alignItems:'start'}}>
+      <${Card} title="Figma frames" sub="One file, four pages">
+        <ul class="spec">
+          <li><b>Foundations</b><span class="hint">Color and text styles, spacing variables, grid styles</span></li>
+          <li><b>Components</b><span class="hint">Button, Input, Badge, Toggle, Stat card, Chart card, Table row, Nav item</span></li>
+          <li><b>Patterns</b><span class="hint">Sidebar, Topbar, Filter bar, Pagination, Empty state</span></li>
+          <li><b>Screens</b><span class="hint">Overview, Analytics, Subscribers, Account, each at three widths</span></li>
+        </ul>
+      <//>
+      <${Card} title="Breakpoints" sub="Frame sizes and grids">
+        <ul class="spec">
+          <li><b>Desktop 1440 x 900</b><span class="hint">248 sidebar, 12 columns, 24 gutter</span></li>
+          <li><b>Tablet 834 x 1112</b><span class="hint">Drawer sidebar, 8 columns, 16 gutter</span></li>
+          <li><b>Mobile 390 x 844</b><span class="hint">Drawer sidebar, 4 columns, 16 margin</span></li>
+        </ul>
+      <//>
+    </div>
+  </div>`;
+}
+
+/* ---------- shell ---------- */
+const NAV=[['overview','Overview'],['analytics','Analytics'],['subscribers','Subscribers'],['account','Account'],['design-system','Design system']];
+const ROUTES=NAV.map(n=>n[0]);
+function useRoute(){
+  const get=()=>{const h=location.hash.replace('#','');return ROUTES.includes(h)?h:'overview';};
+  const [r,setR]=useState(get);
+  useEffect(()=>{const f=()=>{setR(get());window.scrollTo(0,0);};addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f);},[]);
+  return r;
+}
+function Sidebar({route,open}){
+  return html`<aside id="sidebar" class=${'sidebar'+(open?' open':'')}>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M16 7c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9z" fill="var(--accent-ink)"/><path d="M16 12v11" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div>Ember<small>Roasters admin</small></div>
+    </div>
+    <nav aria-label="Main"><div class="nav-label">Workspace</div>
+      <div class="nav">${NAV.map(([id,label])=>html`<a key=${id} href=${'#'+id} aria-current=${route===id?'page':undefined}><${Icon} name=${id}/>${label}</a>`)}</div>
+    </nav>
+    <a class="me" href="#account"><${Avatar} name="Maya Okafor"/><div><b>Maya Okafor</b><span>Operations lead</span></div></a>
+  </aside>`;
+}
+function Topbar({route,onMenu,q,setQ}){
+  useThemeTick();
+  const dark=isDark();
+  return html`<header class="topbar"><div class="topbar-in">
+    <button class="icon-btn menu-btn" type="button" aria-label="Open navigation" aria-controls="sidebar" onClick=${onMenu}><${Icon} name="menu"/></button>
+    ${route!=='subscribers'?html`<form class="search" role="search" onSubmit=${e=>{e.preventDefault();if(q.trim())location.hash='subscribers';}}>
+      <${Icon} name="search" size=${16}/><input class="input" type="search" aria-label="Search subscribers" placeholder="Search subscribers" value=${q} onInput=${e=>setQ(e.target.value)}/></form>`:html`<span></span>`}
+    <span class="grow"></span>
+    <button class="icon-btn" type="button" aria-label=${dark?'Switch to light theme':'Switch to dark theme'} onClick=${()=>applyTheme(dark?'light':'dark')}><${Icon} name=${dark?'sun':'moon'}/></button>
+    <button class="icon-btn" type="button" aria-label="Notifications, 3 unread"><${Icon} name="bell"/><span class="dot"></span></button>
+    <a href="#account" aria-label="Account"><${Avatar} name="Maya Okafor"/></a>
+  </div></header>`;
+}
+function App(){
+  const route=useRoute();
+  const [open,setOpen]=useState(false);
+  const [q,setQ]=useState('');
+  const [msg,setMsg]=useState('');
+  const toast=m=>{setMsg(m);setTimeout(()=>setMsg(''),2600);};
+  useEffect(()=>setOpen(false),[route]);
+  useEffect(()=>{const k=e=>{if(e.key==='Escape')setOpen(false);};addEventListener('keydown',k);return()=>removeEventListener('keydown',k);},[]);
+  const View={overview:html`<${Overview}/>`,analytics:html`<${Analytics}/>`,subscribers:html`<${Subscribers} q=${q} setQ=${setQ}/>`,account:html`<${Account} toast=${toast}/>`,'design-system':html`<${DesignSystem}/>`}[route];
+  return html`<div class="app">
+    <${Sidebar} route=${route} open=${open}/>
+    <button class=${'scrim'+(open?' open':'')} type="button" tabindex="-1" aria-label="Close navigation" onClick=${()=>setOpen(false)}></button>
+    <div class="main">
+      <${Topbar} route=${route} onMenu=${()=>setOpen(true)} q=${q} setQ=${setQ}/>
+      <main id="main">${View}</main>
+    </div>
+    ${msg&&html`<div class="toast" role="status">${msg}</div>`}
+  </div>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+</script>

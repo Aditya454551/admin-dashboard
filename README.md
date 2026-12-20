@@ -2,10 +2,9 @@ Admin Dashboard / Analytics Dashboard
 
 A responsive admin and analytics dashboard for a fictional coffee-subscription business, built to practice enterprise UI/UX: reusable components, consistent spacing and typography, and a clear visual hierarchy.
 
-Live demo: https://YOUR-USERNAME.github.io/admin-dashboard/
-Figma design: https://www.figma.com/design/YOUR-FILE-LINK
 
-Dashboard screenshot
+<img width="1887" height="886" alt="Screenshot 2026-12-20 094907" src="https://github.com/user-attachments/assets/48132aac-43e6-4849-8bad-0950d0936e7e" />
+
 
 Features
 Sidebar and navigation: five pages, with a slide-out drawer on tablet and mobile
